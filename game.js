@@ -1,0 +1,77 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const home = document.querySelector('#home-screen');
+const gameScreen = document.querySelector('#game-screen');
+const wrap = document.querySelector('#game-canvas-wrap');
+const toast = document.querySelector('#toast');
+let renderer, scene, camera, hero, clock, animationId, started = false;
+let moveX = 0, moveZ = 0, attackPulse = 0, shieldUntil = 0, dashUntil = 0;
+const keys = new Set();
+const obstacles = [];
+const mats = {
+  grass: new THREE.MeshStandardMaterial({color:0x344e3b,roughness:1}),
+  grass2: new THREE.MeshStandardMaterial({color:0x526348,roughness:1}),
+  path: new THREE.MeshStandardMaterial({color:0x9a8968,roughness:1}),
+  stone: new THREE.MeshStandardMaterial({color:0x596777,roughness:.88}),
+  gold: new THREE.MeshStandardMaterial({color:0xd6b56d,metalness:.55,roughness:.35}),
+  blue: new THREE.MeshStandardMaterial({color:0x42b9f4,emissive:0x145b8a,emissiveIntensity:.7}),
+  red: new THREE.MeshStandardMaterial({color:0xe36b55,emissive:0x7b241d,emissiveIntensity:.55}),
+  dark: new THREE.MeshStandardMaterial({color:0x1b2933,roughness:.7}),
+  leaf: new THREE.MeshStandardMaterial({color:0x244b3c,roughness:1}),
+  crystal: new THREE.MeshStandardMaterial({color:0x69d9f3,emissive:0x1685b5,emissiveIntensity:1.2,metalness:.25,roughness:.2})
+};
+function box(parent,x,y,z,sx,sy,sz,mat,rx=0,ry=0,rz=0){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function cylinder(parent,x,y,z,rt,rb,h,mat,segments=8){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function sphere(parent,x,y,z,r,mat,segments=10){const m=new THREE.Mesh(new THREE.SphereGeometry(r,segments,segments),mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
+function makeTree(x,z,scale=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);cylinder(g,0,.65,0,.17,.23,1.3,mats.dark,7);for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.9-i*.15,1.5,7),i===1?mats.leaf:mats.grass);c.position.y=1.35+i*.52;c.castShadow=true;g.add(c)}scene.add(g);obstacles.push({x,z,r:.65*scale})}
+function makeTower(x,z,team){const g=new THREE.Group();g.position.set(x,0,z);cylinder(g,0,.42,0,.68,.82,.84,mats.stone,8);cylinder(g,0,1.1,0,.48,.62,.55,mats.gold,8);cylinder(g,0,1.8,0,.32,.48,.9,mats.dark,8);const crystal=sphere(g,0,2.45,0,.35,team==='blue'?mats.blue:mats.red,8);scene.add(g);return g}
+function makeBase(x,z,team){const g=new THREE.Group();g.position.set(x,0,z);cylinder(g,0,.22,0,2.8,3.3,.45,mats.stone,8);cylinder(g,0,.52,0,2.1,2.5,.35,mats.gold,8);cylinder(g,0,1.25,0,.72,1.05,1.25,mats.dark,8);const core=sphere(g,0,2.25,0,.65,team==='blue'?mats.blue:mats.red,12);scene.add(g);return g}
+function makeHero(){const g=new THREE.Group();const armor=new THREE.MeshStandardMaterial({color:0x879daf,metalness:.65,roughness:.32});const trim=new THREE.MeshStandardMaterial({color:0xe0bd70,metalness:.7,roughness:.25});const cape=new THREE.MeshStandardMaterial({color:0x183654,roughness:.85});box(g,0,.95,0,.72,.95,.42,armor);box(g,0,.86,-.28,.8,1.2,.12,cape,0,0,0);sphere(g,0,1.62,0,.32,armor,10);const helm=new THREE.Mesh(new THREE.ConeGeometry(.32,.55,5),trim);helm.position.set(0,1.98,0);g.add(helm);box(g,.48,1.03,0,.16,.72,.16,trim,0,0,-.3);box(g,.48,1.48,0,.1,1.1,.1,mats.crystal,0,0,-.3);box(g,-.47,.95,0,.18,.65,.18,trim);sphere(g,0,2.28,0,.07,mats.crystal,8);g.position.set(-10,0,10);g.userData={speed:5.5};scene.add(g);return g}
+function buildWorld(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x9ab7bd);scene.fog=new THREE.Fog(0x9ab7bd,38,95);
+ const hemi=new THREE.HemisphereLight(0xd9edff,0x354334,2.0);scene.add(hemi);
+ const sun=new THREE.DirectionalLight(0xffe4b4,2.4);sun.position.set(-18,32,14);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-38;sun.shadow.camera.right=38;sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;scene.add(sun);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(76,76),mats.grass);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+ // Tres carriles de piedra y el río central.
+ [-17,0,17].forEach((z)=>{box(scene,0,.025,z,65,.06,4.2,mats.path);for(let x=-29;x<30;x+=7)box(scene,x,.07,z,1.5,.035,3.7,mats.stone)});
+ const river=new THREE.Mesh(new THREE.PlaneGeometry(76,5),new THREE.MeshStandardMaterial({color:0x347d91,transparent:true,opacity:.82,roughness:.22,metalness:.1}));river.rotation.x=-Math.PI/2;river.position.set(0,.04,0);scene.add(river);
+ // Puentes que conectan los carriles.
+ [-17,0,17].forEach(z=>{box(scene,0,.15,z,5,.22,5.2,mats.gold);box(scene,0,.28,z,4.4,.08,4.5,mats.path)});
+ // Bordes rocosos, ruinas y bosques.
+ for(let i=0;i<38;i++){const side=i%2?1:-1;const x=side*(20+Math.random()*14),z=-30+Math.random()*60;makeTree(x,z,.75+Math.random()*.55)}
+ for(let i=0;i<18;i++){const x=-17+Math.random()*34,z=(Math.random()>.5?1:-1)*(7+Math.random()*5);const rock=box(scene,x,.45,z,.8+Math.random(),.9+Math.random(),.8+Math.random(),mats.stone,Math.random()*.3,Math.random()*2,Math.random()*.3);obstacles.push({x,z,r:.7})}
+ // Torres y bases de ambos equipos.
+ makeBase(-29,0,'blue');makeBase(29,0,'red');
+ [-19,-7,7,19].forEach(x=>[-17,17].forEach(z=>makeTower(x,z,x<0?'blue':'red')));
+ makeTower(-20,0,'blue');makeTower(20,0,'red');
+ // Cristales mágicos en la jungla.
+ for(let i=0;i<12;i++){const x=(Math.random()-.5)*38,z=(Math.random()-.5)*48;if(Math.abs(z)<5)continue;const c=new THREE.Mesh(new THREE.OctahedronGeometry(.55+Math.random()*.35),mats.crystal);c.position.set(x,.8,z);c.rotation.set(.2,Math.random()*3,.2);c.castShadow=true;scene.add(c)}
+ // Monstruo jefe de la zona central.
+ const boss=new THREE.Group();boss.position.set(0,0,10);sphere(boss,0,1.25,0,1.05,new THREE.MeshStandardMaterial({color:0x4c385f,metalness:.35,roughness:.6}),10);for(let s of [-1,1]){const horn=new THREE.Mesh(new THREE.ConeGeometry(.22,1,6),mats.gold);horn.position.set(s*.65,2.05,0);horn.rotation.z=s*-.45;boss.add(horn)}sphere(boss,0,1.5,.9,.13,mats.red,8);scene.add(boss);
+ hero=makeHero();
+ // Marcas de inicio para ambos bandos.
+ for(let i=0;i<5;i++){const marker=sphere(scene,-26+(i%3)*1.2,.13, -3+Math.floor(i/3)*5,.22,mats.blue,8);marker.scale.y=.3}
+}
+function init3D(){if(renderer)return;renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;wrap.appendChild(renderer.domElement);clock=new THREE.Clock();buildWorld();camera=new THREE.PerspectiveCamera(43,1,.1,150);resize();window.addEventListener('resize',resize);animate()}
+function resize(){if(!renderer)return;const w=wrap.clientWidth,h=wrap.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function animate(){animationId=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(hero){let x=moveX+(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);let z=moveZ+(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}const speed=hero.userData.speed*(performance.now()<dashUntil?2.3:1);hero.position.x+=x*speed*dt;hero.position.z+=z*speed*dt;hero.position.x=THREE.MathUtils.clamp(hero.position.x,-32,32);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-31,31);if(len>.05)hero.rotation.y=Math.atan2(x,z);if(performance.now()<shieldUntil){hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(0x174f86)})}else{hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(o.material===mats.crystal?0x1685b5:0x000000)})}const target=new THREE.Vector3(hero.position.x+10,16,hero.position.z+12);camera.position.lerp(target,.08);camera.lookAt(hero.position.x,0,hero.position.z);if(attackPulse>0){attackPulse-=dt;}}
+ renderer.render(scene,camera)}
+function showToast(message){toast.textContent=message;toast.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>toast.classList.remove('show'),2100)}
+function enterGame(){home.classList.add('hidden');gameScreen.classList.remove('hidden');init3D();resize();showToast('Explorá el Valle de los Antiguos')}
+function leaveGame(){gameScreen.classList.add('hidden');home.classList.remove('hidden')}
+document.querySelector('#play-button').addEventListener('click',enterGame);
+document.querySelector('#back-button').addEventListener('click',leaveGame);
+document.querySelectorAll('[data-info]').forEach(b=>b.addEventListener('click',()=>{document.querySelector('#modal-title').textContent=b.dataset.info;document.querySelector('#modal-text').textContent='Esta sección está en desarrollo. Primero estamos construyendo el mapa y el combate 3D.';document.querySelector('#modal').classList.remove('hidden')}));
+document.querySelector('#modal-close').addEventListener('click',()=>document.querySelector('#modal').classList.add('hidden'));
+document.querySelector('#attack-button').addEventListener('click',()=>{attackPulse=.35;showToast('¡Ataque básico!')});
+document.querySelectorAll('[data-skill]').forEach(b=>b.addEventListener('click',()=>{const s=b.dataset.skill;if(s==='1'){dashUntil=performance.now()+420;showToast('¡Embestida!')}if(s==='2'){shieldUntil=performance.now()+2200;showToast('Escudo mágico activado')}if(s==='3'){showToast('Juicio Celestial · habilidad en prototipo')}}));
+window.addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+// Joystick táctil y ratón.
+const area=document.querySelector('#joystick-area'),knob=document.querySelector('#joystick-knob');let joyId=null;
+function joystick(e){const r=area.querySelector('.joystick-base').getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const max=34,d=Math.hypot(dx,dy);if(d>max){dx=dx/d*max;dy=dy/d*max}knob.style.transform=`translate(${dx}px,${dy}px)`;moveX=dx/max;moveZ=dy/max}
+area.addEventListener('pointerdown',e=>{joyId=e.pointerId;area.setPointerCapture(joyId);joystick(e)});
+area.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joystick(e)});
+function resetJoy(){joyId=null;moveX=0;moveZ=0;knob.style.transform='translate(0,0)'}
+area.addEventListener('pointerup',resetJoy);area.addEventListener('pointercancel',resetJoy);
+window.addEventListener('pagehide',()=>{if(animationId)cancelAnimationFrame(animationId)});
