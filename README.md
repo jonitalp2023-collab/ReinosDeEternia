@@ -26,3 +26,5 @@ URL esperada: https://jonitalp2023-collab.github.io/ReinosDeEternia/
 - [ ] Aplicación Android.
 
 Los modelos actuales usan geometría 3D básica para validar jugabilidad y rendimiento antes de incorporar modelos artísticos definitivos. Three.js se carga desde CDN.
+
+Actualización: 2 de diciembre de 2026 — nuevo intento de publicación de GitHub Pages.
