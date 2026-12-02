@@ -26,7 +26,67 @@ function sphere(parent,x,y,z,r,mat,segments=10){const m=new THREE.Mesh(new THREE
 function makeTree(x,z,scale=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);cylinder(g,0,.65,0,.17,.23,1.3,mats.dark,7);for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.9-i*.15,1.5,7),i===1?mats.leaf:mats.grass);c.position.y=1.35+i*.52;c.castShadow=true;g.add(c)}scene.add(g);obstacles.push({x,z,r:.65*scale})}
 function makeTower(x,z,team){const g=new THREE.Group();g.position.set(x,0,z);cylinder(g,0,.42,0,.68,.82,.84,mats.stone,8);cylinder(g,0,1.1,0,.48,.62,.55,mats.gold,8);cylinder(g,0,1.8,0,.32,.48,.9,mats.dark,8);const crystal=sphere(g,0,2.45,0,.35,team==='blue'?mats.blue:mats.red,8);scene.add(g);return g}
 function makeBase(x,z,team){const g=new THREE.Group();g.position.set(x,0,z);cylinder(g,0,.22,0,2.8,3.3,.45,mats.stone,8);cylinder(g,0,.52,0,2.1,2.5,.35,mats.gold,8);cylinder(g,0,1.25,0,.72,1.05,1.25,mats.dark,8);const core=sphere(g,0,2.25,0,.65,team==='blue'?mats.blue:mats.red,12);scene.add(g);return g}
-function makeHero(){const g=new THREE.Group();const armor=new THREE.MeshStandardMaterial({color:0x879daf,metalness:.65,roughness:.32});const trim=new THREE.MeshStandardMaterial({color:0xe0bd70,metalness:.7,roughness:.25});const cape=new THREE.MeshStandardMaterial({color:0x183654,roughness:.85});box(g,0,.95,0,.72,.95,.42,armor);box(g,0,.86,-.28,.8,1.2,.12,cape,0,0,0);sphere(g,0,1.62,0,.32,armor,10);const helm=new THREE.Mesh(new THREE.ConeGeometry(.32,.55,5),trim);helm.position.set(0,1.98,0);g.add(helm);box(g,.48,1.03,0,.16,.72,.16,trim,0,0,-.3);box(g,.48,1.48,0,.1,1.1,.1,mats.crystal,0,0,-.3);box(g,-.47,.95,0,.18,.65,.18,trim);sphere(g,0,2.28,0,.07,mats.crystal,8);g.position.set(-10,0,10);g.userData={speed:5.5};scene.add(g);return g}
+function makeHero(){
+ const g=new THREE.Group();
+ const armor=new THREE.MeshStandardMaterial({color:0x9aafc1,metalness:.72,roughness:.28});
+ const darkArmor=new THREE.MeshStandardMaterial({color:0x344b60,metalness:.62,roughness:.34});
+ const trim=new THREE.MeshStandardMaterial({color:0xe3bd70,metalness:.78,roughness:.23});
+ const capeMat=new THREE.MeshStandardMaterial({color:0x173b60,roughness:.82,side:THREE.DoubleSide});
+ const glow=new THREE.MeshStandardMaterial({color:0x75dcff,emissive:0x1685b5,emissiveIntensity:1.35,metalness:.25,roughness:.2});
+ // Capa y torso.
+ const cape=new THREE.Mesh(new THREE.ConeGeometry(.72,1.9,5,1,true),capeMat);
+ cape.position.set(0,.9,-.42);cape.rotation.x=-.12;g.add(cape);
+ box(g,0,1.12,0,.72,.82,.42,armor);
+ box(g,0,.73,.015,.62,.22,.46,darkArmor);
+ box(g,0,1.2,.224,.16,.48,.035,trim);
+ sphere(g,0,1.25,.255,.12,glow,8);
+ // Hombreras.
+ for(const s of [-1,1]){
+   const shoulder=sphere(g,s*.48,1.48,0,.29,armor,8);shoulder.scale.set(1,.72,1);
+   sphere(g,s*.48,1.48,.19,.12,trim,7);
+ }
+ // Piernas articuladas.
+ const legs=[];
+ for(const s of [-1,1]){
+   const leg=new THREE.Group();leg.position.set(s*.2,.66,0);
+   box(leg,0,-.22,0,.25,.52,.3,darkArmor);
+   box(leg,0,-.46,.08,.31,.16,.43,armor);
+   box(leg,0,-.49,.3,.29,.07,.08,trim);
+   g.add(leg);legs.push(leg);
+ }
+ // Brazos y guanteletes.
+ const arms=[];
+ for(const s of [-1,1]){
+   const arm=new THREE.Group();arm.position.set(s*.49,1.34,0);
+   box(arm,0,-.22,0,.23,.48,.27,armor,0,0,s*.12);
+   sphere(arm,0,-.48,.04,.16,darkArmor,8);
+   g.add(arm);arms.push(arm);
+ }
+ // Cabeza, casco con visor y cresta.
+ sphere(g,0,1.78,0,.29,armor,10);
+ const helm=new THREE.Mesh(new THREE.ConeGeometry(.34,.48,6),trim);
+ helm.position.set(0,2.02,0);g.add(helm);
+ box(g,0,1.82,.265,.34,.09,.055,darkArmor);
+ box(g,0,1.83,.3,.22,.035,.025,glow);
+ const plume=new THREE.Mesh(new THREE.ConeGeometry(.12,.55,6),new THREE.MeshStandardMaterial({color:0x4ca9d8,emissive:0x145078,emissiveIntensity:.6}));
+ plume.position.set(0,2.35,-.04);plume.rotation.x=-.2;g.add(plume);
+ // Espada luminosa en la mano derecha.
+ const sword=new THREE.Group();sword.position.set(.62,1.02,.04);sword.rotation.z=-.18;
+ box(sword,0,.48,0,.11,.95,.075,glow);
+ const blade=new THREE.Mesh(new THREE.ConeGeometry(.09,.28,4),glow);blade.position.y=1.08; sword.add(blade);
+ box(sword,0,.02,0,.48,.09,.13,trim);
+ box(sword,0,-.17,0,.13,.28,.13,darkArmor);
+ arms[1].add(sword);
+ // Escudo con emblema en el brazo izquierdo.
+ const shield=new THREE.Group();shield.position.set(-.62,.94,.12);shield.rotation.z=.08;
+ const plate=new THREE.Mesh(new THREE.CylinderGeometry(.34,.4,.13,6),darkArmor);plate.rotation.x=Math.PI/2;shield.add(plate);
+ const rim=new THREE.Mesh(new THREE.CylinderGeometry(.38,.44,.08,6),trim);rim.rotation.x=Math.PI/2;rim.position.z=.075;shield.add(rim);
+ box(shield,0,0,.13,.09,.48,.035,glow);
+ arms[0].add(shield);
+ g.position.set(-10,0,10);
+ g.userData={speed:5.5,legs,arms,cape};
+ scene.add(g);return g;
+}
 function buildWorld(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x9ab7bd);scene.fog=new THREE.Fog(0x9ab7bd,38,95);
  const hemi=new THREE.HemisphereLight(0xd9edff,0x354334,2.0);scene.add(hemi);
@@ -110,7 +170,7 @@ function buildWorld(){
 }
 function init3D(){if(renderer)return;renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;wrap.appendChild(renderer.domElement);clock=new THREE.Clock();buildWorld();camera=new THREE.PerspectiveCamera(43,1,.1,150);resize();window.addEventListener('resize',resize);animate()}
 function resize(){if(!renderer)return;const w=wrap.clientWidth,h=wrap.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
-function animate(){animationId=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(hero){let x=moveX+(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);let z=moveZ+(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}const speed=hero.userData.speed*(performance.now()<dashUntil?2.3:1);hero.position.x+=x*speed*dt;hero.position.z+=z*speed*dt;hero.position.x=THREE.MathUtils.clamp(hero.position.x,-32,32);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-31,31);if(len>.05)hero.rotation.y=Math.atan2(x,z);if(performance.now()<shieldUntil){hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(0x174f86)})}else{hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(o.material===mats.crystal?0x1685b5:0x000000)})}const target=new THREE.Vector3(hero.position.x+8,22,hero.position.z+17);camera.position.lerp(target,.08);camera.lookAt(hero.position.x,0,hero.position.z);if(attackPulse>0){attackPulse-=dt;}}
+function animate(){animationId=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(hero){let x=moveX+(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);let z=moveZ+(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}const speed=hero.userData.speed*(performance.now()<dashUntil?2.3:1);hero.position.x+=x*speed*dt;hero.position.z+=z*speed*dt;hero.position.x=THREE.MathUtils.clamp(hero.position.x,-32,32);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-31,31);if(len>.05)hero.rotation.y=Math.atan2(x,z);const walk= len>.05?Math.sin(clock.elapsedTime*10)*.48:0;hero.userData.legs.forEach((leg,i)=>leg.rotation.x=walk*(i===0?1:-1));hero.userData.arms.forEach((arm,i)=>arm.rotation.x=walk*(i===0?-0.45:0.45));hero.userData.cape.rotation.x=-.12+Math.sin(clock.elapsedTime*3)*.035+(len>.05?.08:0);if(performance.now()<shieldUntil){hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(0x174f86)})}else{hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(o.material===mats.crystal?0x1685b5:0x000000)})}const target=new THREE.Vector3(hero.position.x+8,22,hero.position.z+17);camera.position.lerp(target,.08);camera.lookAt(hero.position.x,0,hero.position.z);if(attackPulse>0){attackPulse-=dt;}}
  renderer.render(scene,camera)}
 function showToast(message){toast.textContent=message;toast.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>toast.classList.remove('show'),2100)}
 function enterGame(){home.classList.add('hidden');gameScreen.classList.remove('hidden');init3D();resize();showToast('Explorá el Valle de los Antiguos')}
