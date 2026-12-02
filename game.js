@@ -8,6 +8,8 @@ let renderer, scene, camera, hero, clock, animationId, started = false;
 let moveX = 0, moveZ = 0, attackPulse = 0, shieldUntil = 0, dashUntil = 0;
 const keys = new Set();
 const obstacles = [];
+const enemies = [];
+let heroHealth = 100, lastDamageToast = 0;
 const mats = {
   grass: new THREE.MeshStandardMaterial({color:0x344e3b,roughness:1}),
   grass2: new THREE.MeshStandardMaterial({color:0x526348,roughness:1}),
@@ -26,6 +28,28 @@ function sphere(parent,x,y,z,r,mat,segments=10){const m=new THREE.Mesh(new THREE
 function makeTree(x,z,scale=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);cylinder(g,0,.65,0,.17,.23,1.3,mats.dark,7);for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.9-i*.15,1.5,7),i===1?mats.leaf:mats.grass);c.position.y=1.35+i*.52;c.castShadow=true;g.add(c)}scene.add(g);obstacles.push({x,z,r:.65*scale})}
 function makeTower(x,z,team){const g=new THREE.Group();g.position.set(x,0,z);cylinder(g,0,.42,0,.68,.82,.84,mats.stone,8);cylinder(g,0,1.1,0,.48,.62,.55,mats.gold,8);cylinder(g,0,1.8,0,.32,.48,.9,mats.dark,8);const crystal=sphere(g,0,2.45,0,.35,team==='blue'?mats.blue:mats.red,8);scene.add(g);return g}
 function makeBase(x,z,team){const g=new THREE.Group();g.position.set(x,0,z);cylinder(g,0,.22,0,2.8,3.3,.45,mats.stone,8);cylinder(g,0,.52,0,2.1,2.5,.35,mats.gold,8);cylinder(g,0,1.25,0,.72,1.05,1.25,mats.dark,8);const core=sphere(g,0,2.25,0,.65,team==='blue'?mats.blue:mats.red,12);scene.add(g);return g}
+function makeEnemy(x,z){
+ const g=new THREE.Group();
+ const hide=new THREE.MeshStandardMaterial({color:0x633e48,metalness:.45,roughness:.48});
+ const armor=new THREE.MeshStandardMaterial({color:0x9b514b,metalness:.62,roughness:.3});
+ const eye=new THREE.MeshStandardMaterial({color:0xff8b68,emissive:0xb83220,emissiveIntensity:1.2});
+ box(g,0,.92,0,.62,.78,.38,hide);
+ box(g,0,.92,.22,.42,.5,.08,armor);
+ sphere(g,0,1.55,0,.28,hide,8);
+ box(g,0,1.55,.24,.3,.08,.045,eye);
+ for(const s of [-1,1]){
+   box(g,s*.42,1.18,0,.2,.58,.22,armor,0,0,s*.12);
+   box(g,s*.18,.34,0,.22,.55,.25,hide);
+ }
+ const horn1=new THREE.Mesh(new THREE.ConeGeometry(.1,.36,5),armor);
+ horn1.position.set(-.17,1.85,0);horn1.rotation.z=-.25;g.add(horn1);
+ const horn2=horn1.clone();horn2.position.x=.17;horn2.rotation.z=.25;g.add(horn2);
+ g.position.set(x,0,z);scene.add(g);
+ const barBg=box(g,0,2.05,0,.9,.09,.07,mats.dark);
+ const bar=box(g,0,2.06,.045,.86,.055,.025,mats.red);
+ enemies.push({mesh:g,hp:65,maxHp:65,bar,barBg,cooldown:0,phase:Math.random()*6});
+ return g;
+}
 function makeHero(){
  const g=new THREE.Group();
  const armor=new THREE.MeshStandardMaterial({color:0x9aafc1,metalness:.72,roughness:.28});
@@ -165,12 +189,28 @@ function buildWorld(){
  // Monstruo jefe de la zona central.
  const boss=new THREE.Group();boss.position.set(0,0,10);sphere(boss,0,1.25,0,1.05,new THREE.MeshStandardMaterial({color:0x4c385f,metalness:.35,roughness:.6}),10);for(let s of [-1,1]){const horn=new THREE.Mesh(new THREE.ConeGeometry(.22,1,6),mats.gold);horn.position.set(s*.65,2.05,0);horn.rotation.z=s*-.45;boss.add(horn)}sphere(boss,0,1.5,.9,.13,mats.red,8);scene.add(boss);
  hero=makeHero();
+ // Primera patrulla de sombras: enemigos que persiguen y atacan a Aldric.
+ [[-2,5],[4,7],[8,1],[13,12]].forEach(([x,z])=>makeEnemy(x,z));
  // Marcas de inicio para ambos bandos.
  for(let i=0;i<5;i++){const marker=sphere(scene,-26+(i%3)*1.2,.13, -3+Math.floor(i/3)*5,.22,mats.blue,8);marker.scale.y=.3}
 }
 function init3D(){if(renderer)return;renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;wrap.appendChild(renderer.domElement);clock=new THREE.Clock();buildWorld();camera=new THREE.PerspectiveCamera(43,1,.1,150);resize();window.addEventListener('resize',resize);animate()}
 function resize(){if(!renderer)return;const w=wrap.clientWidth,h=wrap.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
-function animate(){animationId=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(hero){let x=moveX+(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);let z=moveZ+(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}const speed=hero.userData.speed*(performance.now()<dashUntil?2.3:1);hero.position.x+=x*speed*dt;hero.position.z+=z*speed*dt;hero.position.x=THREE.MathUtils.clamp(hero.position.x,-32,32);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-31,31);if(len>.05)hero.rotation.y=Math.atan2(x,z);const walk= len>.05?Math.sin(clock.elapsedTime*10)*.48:0;hero.userData.legs.forEach((leg,i)=>leg.rotation.x=walk*(i===0?1:-1));hero.userData.arms.forEach((arm,i)=>arm.rotation.x=walk*(i===0?-0.45:0.45));hero.userData.cape.rotation.x=-.12+Math.sin(clock.elapsedTime*3)*.035+(len>.05?.08:0);if(performance.now()<shieldUntil){hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(0x174f86)})}else{hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(o.material===mats.crystal?0x1685b5:0x000000)})}const target=new THREE.Vector3(hero.position.x+8,22,hero.position.z+17);camera.position.lerp(target,.08);camera.lookAt(hero.position.x,0,hero.position.z);if(attackPulse>0){attackPulse-=dt;}}
+function animate(){animationId=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(hero){let x=moveX+(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);let z=moveZ+(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}const speed=hero.userData.speed*(performance.now()<dashUntil?2.3:1);hero.position.x+=x*speed*dt;hero.position.z+=z*speed*dt;hero.position.x=THREE.MathUtils.clamp(hero.position.x,-32,32);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-31,31);if(len>.05)hero.rotation.y=Math.atan2(x,z);const walk= len>.05?Math.sin(clock.elapsedTime*10)*.48:0;hero.userData.legs.forEach((leg,i)=>leg.rotation.x=walk*(i===0?1:-1));hero.userData.arms.forEach((arm,i)=>arm.rotation.x=walk*(i===0?-0.45:0.45));hero.userData.cape.rotation.x=-.12+Math.sin(clock.elapsedTime*3)*.035+(len>.05?.08:0);if(performance.now()<shieldUntil){hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(0x174f86)})}else{hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(o.material===mats.crystal?0x1685b5:0x000000)})}const target=new THREE.Vector3(hero.position.x+8,22,hero.position.z+17);camera.position.lerp(target,.08);camera.lookAt(hero.position.x,0,hero.position.z);if(attackPulse>0){attackPulse-=dt;}
+  // IA sencilla: las sombras persiguen a Aldric y atacan cuando están cerca.
+  for(let i=enemies.length-1;i>=0;i--){
+   const e=enemies[i],m=e.mesh,dx=hero.position.x-m.position.x,dz=hero.position.z-m.position.z,dist=Math.hypot(dx,dz);
+   e.cooldown=Math.max(0,e.cooldown-dt);
+   if(dist>1.65&&dist<22){m.position.x+=(dx/dist)*2.05*dt;m.position.z+=(dz/dist)*2.05*dt;m.rotation.y=Math.atan2(dx,dz);}
+   m.position.y=Math.sin(clock.elapsedTime*3+e.phase)*.035;
+   if(dist<=1.9&&e.cooldown===0&&performance.now()>shieldUntil){
+    heroHealth=Math.max(0,heroHealth-7);e.cooldown=1.15;
+    const healthBar=document.querySelector('.health-track i');if(healthBar)healthBar.style.width=heroHealth+'%';
+    if(performance.now()-lastDamageToast>1800){showToast('¡Una Sombra te está atacando!');lastDamageToast=performance.now();}
+    if(heroHealth<=0){hero.position.set(-10,0,10);heroHealth=100;if(healthBar)healthBar.style.width='100%';showToast('Aldric ha renacido en la base');}
+   }
+  }
+ }
  renderer.render(scene,camera)}
 function showToast(message){toast.textContent=message;toast.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>toast.classList.remove('show'),2100)}
 function enterGame(){home.classList.add('hidden');gameScreen.classList.remove('hidden');init3D();resize();showToast('Explorá el Valle de los Antiguos')}
@@ -179,7 +219,17 @@ document.querySelector('#play-button').addEventListener('click',enterGame);
 document.querySelector('#back-button').addEventListener('click',leaveGame);
 document.querySelectorAll('[data-info]').forEach(b=>b.addEventListener('click',()=>{document.querySelector('#modal-title').textContent=b.dataset.info;document.querySelector('#modal-text').textContent='Esta sección está en desarrollo. Primero estamos construyendo el mapa y el combate 3D.';document.querySelector('#modal').classList.remove('hidden')}));
 document.querySelector('#modal-close').addEventListener('click',()=>document.querySelector('#modal').classList.add('hidden'));
-document.querySelector('#attack-button').addEventListener('click',()=>{attackPulse=.35;showToast('¡Ataque básico!')});
+document.querySelector('#attack-button').addEventListener('click',()=>{
+ attackPulse=.35;
+ let target=null,best=3.8;
+ enemies.forEach(e=>{const d=hero?hero.position.distanceTo(e.mesh.position):99;if(d<best){best=d;target=e}});
+ if(target){
+  target.hp=Math.max(0,target.hp-35);
+  const ratio=target.hp/target.maxHp;target.bar.scale.x=Math.max(.01,.86*ratio);target.bar.position.x=-(.86*(1-ratio))/2;
+  if(target.hp<=0){scene.remove(target.mesh);enemies.splice(enemies.indexOf(target),1);showToast('¡Sombra derrotada!');}
+  else showToast('¡Golpe a la Sombra!');
+ }else showToast('Acercate a un enemigo para atacar');
+});
 document.querySelectorAll('[data-skill]').forEach(b=>b.addEventListener('click',()=>{const s=b.dataset.skill;if(s==='1'){dashUntil=performance.now()+420;showToast('¡Embestida!')}if(s==='2'){shieldUntil=performance.now()+2200;showToast('Escudo mágico activado')}if(s==='3'){showToast('Juicio Celestial · habilidad en prototipo')}}));
 window.addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
