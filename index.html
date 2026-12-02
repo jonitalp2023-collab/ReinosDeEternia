@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08111f">
+  <meta name="description" content="Reinos de Eternia — MOBA de fantasía épica 5 contra 5.">
+  <title>Reinos de Eternia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main id="app">
+    <section id="home-screen" class="screen home-screen">
+      <div class="home-backdrop"></div>
+      <header class="topbar">
+        <div class="brand-mark"><span>✦</span> ETERNIA</div>
+        <div class="top-status"><span class="status-dot"></span> PROTOTIPO PRE-ALFA</div>
+      </header>
+      <div class="home-content">
+        <div class="eyebrow">DOS REINOS · UN DESTINO</div>
+        <h1>REINOS<br><span>DE ETERNIA</span></h1>
+        <p class="tagline">La batalla por los reinos</p>
+        <div class="hero-intro">
+          <div class="hero-orbit"></div>
+          <div class="hero-silhouette" aria-hidden="true">
+            <div class="cape"></div><div class="body-armor"></div><div class="helmet"></div>
+            <div class="sword"></div><div class="shield"></div>
+          </div>
+          <div class="hero-caption"><span>HÉROE DESTACADO</span><strong>ALDRIC</strong><small>GUARDIÁN DE LA LUZ</small></div>
+        </div>
+        <div class="home-actions">
+          <button id="play-button" class="primary-button"><span>⚔</span> JUGAR</button>
+          <div class="secondary-actions">
+            <button class="menu-button" data-info="Héroes">HÉROES</button>
+            <button class="menu-button" data-info="Modos de juego">MODOS</button>
+            <button class="menu-button" data-info="Próximamente: perfil y estadísticas">PERFIL</button>
+          </div>
+        </div>
+      </div>
+      <footer class="home-footer"><span>REINOS DE ETERNIA</span><span>VERSIÓN 0.1 · VALLE DE LOS ANTIGUOS</span></footer>
+    </section>
+
+    <section id="game-screen" class="screen game-screen hidden">
+      <div id="game-canvas-wrap"></div>
+      <div class="game-vignette"></div>
+      <header class="hud-top">
+        <button id="back-button" class="round-button" aria-label="Volver">‹</button>
+        <div class="match-score"><span class="blue-score">LUZ&nbsp; 0</span><b>08:00</b><span class="red-score">0&nbsp; SOMBRAS</span></div>
+        <div class="hud-label">VALLE DE LOS ANTIGUOS</div>
+      </header>
+      <div class="map-label">ZONA DE PRUEBA · SIN MULTIJUGADOR</div>
+      <div class="hero-stats"><strong>ALDRIC</strong><div class="health-track"><i></i></div><small>NIVEL 1 · GUARDIÁN</small></div>
+      <div class="minimap"><div class="mini-lane lane-a"></div><div class="mini-lane lane-b"></div><div class="mini-lane lane-c"></div><span class="mini-blue"></span><span class="mini-red"></span></div>
+      <div class="controls">
+        <div class="joystick-area" id="joystick-area"><div class="joystick-base"><div id="joystick-knob" class="joystick-knob"></div></div><span>MOVER</span></div>
+        <div class="skill-area">
+          <button class="skill-button attack" id="attack-button"><span>⚔</span><small>ATAQUE</small></button>
+          <button class="skill-button" data-skill="1"><span>➤</span><small>EMBESTIDA</small></button>
+          <button class="skill-button" data-skill="2"><span>⬡</span><small>ESCUDO</small></button>
+          <button class="skill-button ultimate" data-skill="3"><span>✦</span><small>DEFINITIVA</small></button>
+        </div>
+      </div>
+      <div id="toast" class="toast">Explorá el Valle de los Antiguos</div>
+    </section>
+    <div id="modal" class="modal hidden"><div class="modal-card"><button id="modal-close" class="modal-close">×</button><div class="eyebrow">REINOS DE ETERNIA</div><h2 id="modal-title">Próximamente</h2><p id="modal-text">Esta función llegará en una próxima actualización.</p></div></div>
+  </main>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
