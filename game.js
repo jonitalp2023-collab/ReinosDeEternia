@@ -46,6 +46,62 @@ function buildWorld(){
  makeTower(-20,0,'blue');makeTower(20,0,'red');
  // Cristales mágicos en la jungla.
  for(let i=0;i<12;i++){const x=(Math.random()-.5)*38,z=(Math.random()-.5)*48;if(Math.abs(z)<5)continue;const c=new THREE.Mesh(new THREE.OctahedronGeometry(.55+Math.random()*.35),mats.crystal);c.position.set(x,.8,z);c.rotation.set(.2,Math.random()*3,.2);c.castShadow=true;scene.add(c)}
+ // Vegetación baja, piedras y ruinas para dar profundidad al valle.
+ const mossMat=new THREE.MeshStandardMaterial({color:0x6c7950,roughness:1});
+ const rockMat=new THREE.MeshStandardMaterial({color:0x68716b,roughness:1});
+ const ruinMat=new THREE.MeshStandardMaterial({color:0x8d8878,roughness:.95});
+ const flowerMats=[0xe7d18b,0xb9d9e5,0xc98c83].map(color=>new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.08}));
+ // Orillas naturales del río.
+ [-1,1].forEach(side=>{
+   const bank=new THREE.Mesh(new THREE.PlaneGeometry(76,1.15),mossMat);
+   bank.rotation.x=-Math.PI/2;bank.position.set(0,.075,side*3.05);scene.add(bank);
+   for(let i=0;i<18;i++){
+     const x=-35+i*4+(Math.random()-.5)*1.2;
+     const pebble=new THREE.Mesh(new THREE.DodecahedronGeometry(.22+Math.random()*.22,0),rockMat);
+     pebble.position.set(x,.16,side*(2.75+Math.random()*.7));pebble.scale.y=.45;pebble.rotation.set(Math.random(),Math.random(),Math.random());pebble.castShadow=true;scene.add(pebble);
+   }
+ });
+ // Manchas de hierba y flores en los espacios entre carriles.
+ for(let i=0;i<85;i++){
+   const x=(Math.random()-.5)*62,z=(Math.random()-.5)*58;
+   if(Math.abs(z)<3.5||Math.abs(z-17)<2.5||Math.abs(z+17)<2.5)continue;
+   const patch=new THREE.Mesh(new THREE.CircleGeometry(.35+Math.random()*.8,7),mossMat);
+   patch.rotation.x=-Math.PI/2;patch.position.set(x,.045,z);patch.scale.set(1,.65,1);scene.add(patch);
+   if(i%3===0){const bloom=sphere(scene,x,.16,z,.07,flowerMats[i%flowerMats.length],6);bloom.scale.y=1.5}
+ }
+ // Rocas grandes en los límites del escenario.
+ for(let i=0;i<26;i++){
+   const side=i%2?1:-1,x=side*(27+Math.random()*8),z=-31+Math.random()*62;
+   const b=new THREE.Mesh(new THREE.DodecahedronGeometry(.8+Math.random()*1.3,1),rockMat);
+   b.position.set(x,.45,z);b.scale.y=.65+Math.random()*.7;b.rotation.set(Math.random(),Math.random()*3,Math.random());b.castShadow=true;b.receiveShadow=true;scene.add(b);
+ }
+ // Ruinas antiguas: columnas partidas y arcos de piedra.
+ function ruin(x,z,scale=1){
+   const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);
+   box(g,0,.16,0,3.1,.32,2.2,ruinMat);
+   [-1,1].forEach(s=>{cylinder(g,s*1.05,1.15,0,.27,.34,2.0,ruinMat,7);cylinder(g,s*1.05,2.18,0,.42,.42,.22,mats.gold,7)});
+   box(g,0,2.35,0,2.8,.32,.55,ruinMat,0,0,.05);
+   scene.add(g);
+ }
+ ruin(-12,-9,.85);ruin(12,9,.85);ruin(-24,24,1.05);ruin(24,-24,1.05);
+ // Faroles mágicos a los lados de los caminos.
+ function lantern(x,z){
+   const g=new THREE.Group();g.position.set(x,0,z);
+   cylinder(g,0,.65,0,.13,.2,1.3,mats.dark,7);
+   cylinder(g,0,1.34,0,.28,.22,.18,mats.gold,7);
+   const light=sphere(g,0,1.68,0,.2,mats.crystal,8);
+   const glow=new THREE.PointLight(0x6bdcff,1.1,5);glow.position.set(0,1.7,0);g.add(glow);
+   scene.add(g);
+ }
+ [-17,0,17].forEach(z=>[-12,12].forEach(x=>lantern(x,z+(z===0?3:0))));
+ // Pequeños puentes laterales de madera y piedra sobre los arroyos.
+ [-17,17].forEach(z=>{
+   [-1,1].forEach(side=>{
+     const x=side*8;
+     box(scene,x,.18,z,3.2,.18,1.3,mats.gold);
+     for(let k=-1;k<=1;k++)box(scene,x+k*1.05,.31,z,.12,.18,1.45,mats.dark);
+   });
+ });
  // Monstruo jefe de la zona central.
  const boss=new THREE.Group();boss.position.set(0,0,10);sphere(boss,0,1.25,0,1.05,new THREE.MeshStandardMaterial({color:0x4c385f,metalness:.35,roughness:.6}),10);for(let s of [-1,1]){const horn=new THREE.Mesh(new THREE.ConeGeometry(.22,1,6),mats.gold);horn.position.set(s*.65,2.05,0);horn.rotation.z=s*-.45;boss.add(horn)}sphere(boss,0,1.5,.9,.13,mats.red,8);scene.add(boss);
  hero=makeHero();
@@ -54,7 +110,7 @@ function buildWorld(){
 }
 function init3D(){if(renderer)return;renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;wrap.appendChild(renderer.domElement);clock=new THREE.Clock();buildWorld();camera=new THREE.PerspectiveCamera(43,1,.1,150);resize();window.addEventListener('resize',resize);animate()}
 function resize(){if(!renderer)return;const w=wrap.clientWidth,h=wrap.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
-function animate(){animationId=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(hero){let x=moveX+(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);let z=moveZ+(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}const speed=hero.userData.speed*(performance.now()<dashUntil?2.3:1);hero.position.x+=x*speed*dt;hero.position.z+=z*speed*dt;hero.position.x=THREE.MathUtils.clamp(hero.position.x,-32,32);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-31,31);if(len>.05)hero.rotation.y=Math.atan2(x,z);if(performance.now()<shieldUntil){hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(0x174f86)})}else{hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(o.material===mats.crystal?0x1685b5:0x000000)})}const target=new THREE.Vector3(hero.position.x+10,16,hero.position.z+12);camera.position.lerp(target,.08);camera.lookAt(hero.position.x,0,hero.position.z);if(attackPulse>0){attackPulse-=dt;}}
+function animate(){animationId=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(hero){let x=moveX+(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);let z=moveZ+(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}const speed=hero.userData.speed*(performance.now()<dashUntil?2.3:1);hero.position.x+=x*speed*dt;hero.position.z+=z*speed*dt;hero.position.x=THREE.MathUtils.clamp(hero.position.x,-32,32);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-31,31);if(len>.05)hero.rotation.y=Math.atan2(x,z);if(performance.now()<shieldUntil){hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(0x174f86)})}else{hero.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(o.material===mats.crystal?0x1685b5:0x000000)})}const target=new THREE.Vector3(hero.position.x+8,22,hero.position.z+17);camera.position.lerp(target,.08);camera.lookAt(hero.position.x,0,hero.position.z);if(attackPulse>0){attackPulse-=dt;}}
  renderer.render(scene,camera)}
 function showToast(message){toast.textContent=message;toast.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>toast.classList.remove('show'),2100)}
 function enterGame(){home.classList.add('hidden');gameScreen.classList.remove('hidden');init3D();resize();showToast('Explorá el Valle de los Antiguos')}
